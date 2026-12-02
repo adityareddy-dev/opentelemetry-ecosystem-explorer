@@ -14,15 +14,20 @@
 #
 """Orchestrates the JavaScript instrumentation database build pipeline."""
 
+import logging
+from functools import partial
+from pathlib import Path
 from typing import Any, Optional
 
 from js_instrumentation_watcher.inventory_manager import InventoryManager
 from semantic_version import Version
 
+from explorer_db_builder.conformance import ConformanceIndex, load_conformance
 from explorer_db_builder.javascript_database_writer import JavascriptDatabaseWriter
 from explorer_db_builder.package_index_builder import build_package_index
 
 REGISTRY_DIR = "ecosystem-registry/javascript"
+logger = logging.getLogger(__name__)
 
 
 # Fields published per package. Everything else in the registry stays out:
@@ -48,9 +53,16 @@ PACKAGE_FIELDS = (
 )
 
 
-def make_package(release: dict[str, Any]) -> dict[str, Any]:
+def make_package(release: dict[str, Any], conformance_index: ConformanceIndex | None = None) -> dict[str, Any]:
     """Reduce one registry release to the published package metadata."""
-    return {field: release[field] for field in PACKAGE_FIELDS if field in release}
+    package = {field: release[field] for field in PACKAGE_FIELDS if field in release}
+    if conformance_index is not None and release.get("npm_package"):
+        evidence = conformance_index.resolve_release(
+            "npm", release["npm_package"], str(release["version"]), release.get("modules")
+        )
+        if evidence is not None:
+            package["conformance"] = evidence
+    return package
 
 
 def make_index_package(package: dict[str, Any], releases: list[dict[str, str]]) -> dict[str, Any]:
@@ -112,6 +124,7 @@ def run_javascript_builder(
     inventory_manager: Optional[InventoryManager] = None,
     db_writer: Optional[JavascriptDatabaseWriter] = None,
     clean: bool = False,
+    conformance_dir: Path | None = None,
 ) -> int:
     """Run the JavaScript instrumentation database build.
 
@@ -119,15 +132,30 @@ def run_javascript_builder(
         inventory_manager: Optional inventory manager (for testing).
         db_writer: Optional database writer (for testing).
         clean: If True, wipe the output directory before building.
+        conformance_dir: Directory containing report.json and source.yaml. Defaults to
+            the JavaScript registry's sibling conformance directory when present.
 
     Returns:
         Exit code (0 for success, 1 for failure).
     """
+    inventory_manager = inventory_manager or InventoryManager(registry_dir=REGISTRY_DIR)
+    if conformance_dir is None:
+        sibling = inventory_manager.registry_dir.parent / "conformance"
+        if sibling.is_dir():
+            conformance_dir = sibling
+    conformance_index = None
+    if conformance_dir is not None:
+        try:
+            conformance_index = load_conformance(conformance_dir / "report.json", conformance_dir / "source.yaml")
+        except ValueError as exc:
+            logger.error("Invalid conformance data: %s", exc)
+            return 1
+
     return build_package_index(
         "javascript",
-        inventory_manager or InventoryManager(registry_dir=REGISTRY_DIR),
+        inventory_manager,
         db_writer or JavascriptDatabaseWriter(),
-        make_package=make_package,
+        make_package=partial(make_package, conformance_index=conformance_index),
         make_index_package=make_index_package,
         sort_versions=sort_versions,
         clean=clean,

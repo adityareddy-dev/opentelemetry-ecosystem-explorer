@@ -7,6 +7,7 @@ dependencies = [
     "PyYAML>=6.0.1",
     "semantic-version>=2.10.0",
     "collector-watcher",
+    "conformance-watcher",
     "js-instrumentation-watcher",
     "packaging>=24.0",
     "python-instrumentation-watcher",
@@ -15,6 +16,7 @@ dependencies = [
 
 [tool.uv.sources]
 collector-watcher = { workspace = true }
+conformance-watcher = { workspace = true }
 js-instrumentation-watcher = { workspace = true }
 python-instrumentation-watcher = { workspace = true }
 watcher-common = { workspace = true }
