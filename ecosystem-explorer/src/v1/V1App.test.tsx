@@ -103,7 +103,7 @@ describe("V1App", () => {
     expect(screen.getByRole("navigation", { name: /primary/i })).toBeInTheDocument();
   });
 
-  it("wraps content in a .v1-app scoping container", () => {
+  it("reserves a full viewport for the main content inside the v1 shell", () => {
     const { container } = render(
       <ThemeProvider>
         <MemoryRouter initialEntries={["/"]}>
@@ -112,7 +112,7 @@ describe("V1App", () => {
       </ThemeProvider>
     );
 
-    expect(container.querySelector(".v1-app")).not.toBeNull();
+    expect(container.querySelector(".v1-app > main")).toHaveClass("min-h-screen");
   });
 });
 
@@ -156,6 +156,13 @@ describe("Collector release navigation through V1App routes", () => {
       loading: false,
       error: null,
     });
+  });
+
+  it("renders the Collector detail inside a single main landmark", async () => {
+    await renderCollectorRoute("/collector/components/core/otlpreceiver");
+
+    const heading = await screen.findByRole("heading", { name: "OTLP Receiver" });
+    expect(screen.getByRole("main")).toContainElement(heading);
   });
 
   it.each([
