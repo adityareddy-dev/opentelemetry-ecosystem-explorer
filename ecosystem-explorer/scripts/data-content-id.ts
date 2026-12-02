@@ -19,17 +19,19 @@ import path from "node:path";
 import type { Plugin } from "vite";
 import { missingGeneratedData, missingGeneratedDataMessage } from "./generated-data.ts";
 
-function regularFiles(dataDir: string, relative = ""): string[] {
+function regularFiles(dataDir: string, relative: string, regularFilesOnly: boolean): string[] {
   return readdirSync(path.join(dataDir, relative), { withFileTypes: true }).flatMap((entry) => {
     const child = relative ? `${relative}/${entry.name}` : entry.name;
-    if (entry.isDirectory()) return regularFiles(dataDir, child);
-    return entry.isFile() ? [child] : [];
+    if (entry.isDirectory()) return regularFiles(dataDir, child, regularFilesOnly);
+    if (entry.isFile()) return [child];
+    if (regularFilesOnly) throw new Error(`Unsupported file type: ${child}`);
+    return [];
   });
 }
 
-export function dataContentId(dataDir: string): string {
-  const files = (existsSync(dataDir) ? regularFiles(dataDir) : []).sort((a, b) =>
-    Buffer.compare(Buffer.from(a), Buffer.from(b))
+export function dataContentId(dataDir: string, { regularFilesOnly = false } = {}): string {
+  const files = (existsSync(dataDir) ? regularFiles(dataDir, "", regularFilesOnly) : []).sort(
+    (a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b))
   );
   const digest = createHash("sha256");
   for (const file of files) {

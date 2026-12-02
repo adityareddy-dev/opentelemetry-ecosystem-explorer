@@ -14,13 +14,16 @@
  * limitations under the License.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { ConfigEnv, UserConfig } from "vite";
 import { dataContentId, dataContentIdPlugin } from "./data-content-id";
 
-const FIXTURE_ID = "408da849e724ebe49ec90ca5f387b14fa582d204c84269fd58ca3af350d1e3cf";
+const SCRIPT = path.resolve(import.meta.dirname, "../../.github/scripts/content-digest.sh");
+const FIXTURE_ID = "e4ca487ded2f80e9a9bbbd1a3824ddf947f81ece944796a111cd309a724053cf";
 const EMPTY_ID = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 const LEADING_DASH_ID = "6de2ec0ef81000cc101a8f0295451a64854f8f64af8b1b70515bc1d843fab007";
 const SENTINELS = [
@@ -46,9 +49,13 @@ function writeFixture(dir: string): void {
   mkdirSync(path.join(dir, "Z"), { recursive: true });
   writeFileSync(path.join(dir, "a.json"), '{"a":1}\n');
   writeFileSync(path.join(dir, "sub", "b.md"), "# b\n");
-  writeFileSync(path.join(dir, "Z", "c.txt"), "upper\n");
+  writeFileSync(path.join(dir, "Z", "c file.txt"), "upper\n");
   symlinkSync("a.json", path.join(dir, "link.json"));
   symlinkSync("sub", path.join(dir, "linked-dir"));
+}
+
+function shellDigest(dir: string): string {
+  return execFileSync("bash", [SCRIPT, dir], { encoding: "utf8" }).trim();
 }
 
 function writeGenerated(dir: string): void {
@@ -65,27 +72,48 @@ function runConfig(dir: string, command: ConfigEnv["command"]): UserConfig {
 }
 
 describe("dataContentId", () => {
-  it("matches content-digest.sh on a tree with symlinks and mixed case", () => {
+  it("matches content-digest.sh on nested paths with spaces, mixed case and symlinks", () => {
     writeFixture(dataDir);
+    expect(shellDigest(dataDir)).toBe(FIXTURE_ID);
     expect(dataContentId(dataDir)).toBe(FIXTURE_ID);
   });
 
   it("matches content-digest.sh on an empty directory", () => {
+    expect(shellDigest(dataDir)).toBe(EMPTY_ID);
     expect(dataContentId(dataDir)).toBe(EMPTY_ID);
   });
 
   it("matches content-digest.sh on a name starting with a dash", () => {
     writeFileSync(path.join(dataDir, "-x.json"), "{}\n");
+    expect(shellDigest(dataDir)).toBe(LEADING_DASH_ID);
     expect(dataContentId(dataDir)).toBe(LEADING_DASH_ID);
   });
 
-  it.each(["back\\slash.json", "carriage\rreturn.json", "new\nline.json"])(
-    "rejects %j, which sha256sum would escape",
-    (name) => {
-      writeFileSync(path.join(dataDir, name), "{}");
-      expect(() => dataContentId(dataDir)).toThrow(/sha256sum/);
-    }
-  );
+  it.each([
+    ["back\\slash.json", "back\\\\slash.json"],
+    ["carriage\rreturn.json", "carriage\\rreturn.json"],
+    ["new\nline.json", "new\\nline.json"],
+  ])("rejects %j, which content-digest.sh escapes like GNU sha256sum", (name, escaped) => {
+    writeFileSync(path.join(dataDir, name), "{}");
+    const fileHash = createHash("sha256").update("{}").digest("hex");
+    const expected = createHash("sha256").update(`\\${fileHash}  ${escaped}\n`).digest("hex");
+    expect(shellDigest(dataDir)).toBe(expected);
+    expect(() => dataContentId(dataDir)).toThrow(/sha256sum/);
+  });
+
+  it("hashes non-ASCII path bytes verbatim", () => {
+    writeFileSync(path.join(dataDir, "a.json"), "{}");
+    // Linux also permits names that cannot be decoded as UTF-8.
+    const rawName = process.platform === "linux" ? Buffer.from([0xff]) : Buffer.from("雪");
+    writeFileSync(Buffer.concat([Buffer.from(dataDir + "/"), rawName]), "{}");
+    const hash = createHash("sha256").update("{}").digest("hex");
+    const expected = createHash("sha256")
+      .update(`${hash}  a.json\n${hash}  `)
+      .update(rawName)
+      .update("\n")
+      .digest("hex");
+    expect(shellDigest(dataDir)).toBe(expected);
+  });
 });
 
 describe("dataContentIdPlugin", () => {

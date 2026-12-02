@@ -326,6 +326,9 @@ jobs:
 
       - name: Run the database contract
         if: steps.check_changes.outputs.any_changed == 'true'
+        # Exercise the candidate archives before publication.
+        env:
+          SKIP_FETCH_DATABASE: "1"
         run: bun run test:integration
         working-directory: ecosystem-explorer
 

@@ -101,7 +101,7 @@ jobs:
             expected=$(jq -r --arg e "$eco" '.[$e].content_digest' "${RUNNER_TEMP}/archives/archive-plan.json")
             actual=$(.github/scripts/content-digest.sh "ecosystem-explorer/public/data/$eco")
             if [ "$expected" != "$actual" ]; then
-              echo "::error::$eco: builder says $expected, the sha256sum pipeline says $actual"
+              echo "::error::$eco: builder says $expected, content-digest.sh says $actual"
               exit 1
             fi
           done
@@ -161,5 +161,8 @@ jobs:
           rm -f "$MANIFEST"
 
       - name: Run integration tests
+        # Exercise the candidate archives before publication.
+        env:
+          SKIP_FETCH_DATABASE: "1"
         run: bun run test:integration
         working-directory: ecosystem-explorer

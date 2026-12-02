@@ -109,9 +109,7 @@ def test_tree_digest_changes_when_a_file_is_removed(tmp_path):
     assert tree_digest(tmp_path) != before
 
 
-def test_tree_digest_of_an_empty_tree_matches_the_shell_with_no_run_if_empty(tmp_path):
-    # `xargs` without -r runs sha256sum once even with no input, which digests something else
-    # entirely. .github/scripts/content-digest.sh passes -r so this value is what it produces too.
+def test_tree_digest_of_an_empty_tree_hashes_zero_checksum_lines(tmp_path):
     assert tree_digest(tmp_path) == hashlib.sha256(b"").hexdigest()
 
 

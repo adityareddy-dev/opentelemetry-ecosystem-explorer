@@ -414,15 +414,29 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Remove the generated database
-        run:
-          rm -rf public/data/javaagent public/data/collector public/data/configuration
-          public/data/javascript public/data/python
+        run: |
+          for dir in public/data/*/; do
+            if jq -e --arg name "$(basename "$dir")" '.ecosystems | has($name)' public/data-manifest.json > /dev/null; then
+              rm -r -- "$dir"
+            fi
+          done
 
       - name: Typecheck
         run: bun run typecheck
 
       - name: Unit tests
         run: bun run test
+
+      - name: Verify the published archives reproduce the tracked data
+        if: startsWith(github.head_ref, 'otelbot/automated-explorer-database-update-')
+        run: |
+          bun run fetch-database
+          git diff --exit-code -- public/data
+          extra=$(git ls-files --others -- public/data)
+          if [ -n "$extra" ]; then
+            printf 'Files in the releases missing from git:\n%s\n' "$extra"
+            exit 1
+          fi
 
   schemas-up-to-date:
     name: Schemas up to date
