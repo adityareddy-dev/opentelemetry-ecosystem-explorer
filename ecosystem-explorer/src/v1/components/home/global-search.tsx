@@ -37,6 +37,7 @@ import { GlowBadge } from "@/components/ui/glow-badge";
 import { StatusPill } from "@/components/ui/status-pill";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import type { SearchResult, SearchResultEcosystem } from "@/lib/search";
+import { stripMarkdownLinks } from "@/lib/strip-markdown-links";
 import { useSearch } from "@/v1/hooks/use-search";
 import { INTEGRATIONS_STAT_VALUE } from "@/v1/lib/home-stats";
 
@@ -281,6 +282,8 @@ export function GlobalSearch({ placeholder, onSelect }: GlobalSearchProps) {
                 {visibleResults.map((r, index) => {
                   const optionId = `${idPrefix}-option-${index}`;
                   const isActive = index === safeHighlightedIndex;
+                  // Descriptions can carry Markdown links; show only their text.
+                  const description = stripMarkdownLinks(r.description);
                   return (
                     <Link
                       key={`${r.type}:${r.path}`}
@@ -292,7 +295,7 @@ export function GlobalSearch({ placeholder, onSelect }: GlobalSearchProps) {
                       to={r.path}
                       role="option"
                       aria-selected={isActive}
-                      title={r.description}
+                      title={description}
                       className={
                         "td-search__result-item" +
                         (isActive ? " td-search__result-item--active" : "")
@@ -334,7 +337,7 @@ export function GlobalSearch({ placeholder, onSelect }: GlobalSearchProps) {
                       </div>
                       <div className="td-search__result-body">
                         <div className="td-search__result-title">{r.title}</div>
-                        <div className="td-search__result-description">{r.description}</div>
+                        <div className="td-search__result-description">{description}</div>
                         <div className="td-search__result-meta">{metaLine(r, ecosystemLabel)}</div>
                       </div>
                       <div className="td-search__result-pill td-search__result-pill--trail">

@@ -117,6 +117,32 @@ describe("GlobalSearch", () => {
     expect(within(option).getByText("Collector · receiver · v0.150.0")).toBeInTheDocument();
   });
 
+  it("shows Markdown links in a result description as plain text in the row and its tooltip", async () => {
+    mockedSearch.mockResolvedValueOnce([
+      makeResult({
+        title: "OTel Arrow Receiver",
+        description:
+          "Receives telemetry using [OpenTelemetry Protocol with Apache Arrow](https://github.com/open-telemetry/otel-arrow) and standard OTLP.",
+        path: "/collector/components/contrib/otelarrowreceiver",
+      }),
+    ]);
+    renderSearch();
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "otlp" } });
+
+    const option = await screen.findByRole(
+      "option",
+      { name: /OTel Arrow Receiver/i },
+      { timeout: 2000 }
+    );
+    const plain =
+      "Receives telemetry using OpenTelemetry Protocol with Apache Arrow and standard OTLP.";
+    expect(option).toHaveAttribute("title", plain);
+    const description = option.querySelector(".td-search__result-description");
+    expect(description).toHaveTextContent(plain, { normalizeWhitespace: false });
+    expect(option.textContent).not.toContain("](");
+    expect(option.textContent).not.toContain("https://github.com/open-telemetry/otel-arrow");
+  });
+
   it("omits the stability pill when a result has no stability (Java Agent items)", async () => {
     mockedSearch.mockResolvedValueOnce([
       makeResult({

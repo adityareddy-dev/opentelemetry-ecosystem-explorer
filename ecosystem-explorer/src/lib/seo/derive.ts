@@ -22,6 +22,7 @@
  * not import framework or Node/Deno APIs here.
  */
 
+import { stripMarkdownLinks } from "../strip-markdown-links";
 import { SITE_NAME } from "./constants";
 
 export interface SeoMeta {
@@ -56,9 +57,8 @@ const MAX_DESCRIPTION = 160;
  */
 export function clampDescription(input: string | null | undefined, max = MAX_DESCRIPTION): string {
   if (!input) return "";
-  const plain = input
-    .replace(/<[^>]*>/g, " ") // strip HTML tags
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1") // markdown links/images -> text
+  const withoutHtml = input.replace(/<[^>]*>/g, " "); // strip HTML tags
+  const plain = stripMarkdownLinks(withoutHtml) // markdown links/images -> text
     .replace(/[*_`#>~]/g, "") // markdown emphasis/heading/code/quote markers
     .replace(/\s+/g, " ") // collapse whitespace/newlines
     .trim();
