@@ -13,10 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, it, expect, beforeEach } from "vite-plus/test";
+import i18n from "i18next";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { ThemeProvider } from "@/theme-context";
+import layoutEs from "../../../../public/locales/es/layout.json";
 import { ThemeToggle } from "./theme-toggle";
 
 function renderToggle() {
@@ -28,9 +30,16 @@ function renderToggle() {
 }
 
 describe("ThemeToggle", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     localStorage.clear();
     document.documentElement.removeAttribute("data-theme");
+    i18n.addResourceBundle("es", "layout", layoutEs);
+    await i18n.changeLanguage("en");
+  });
+
+  afterEach(async () => {
+    cleanup();
+    await i18n.changeLanguage("en");
   });
 
   it("renders an auto-mode trigger labelled for accessibility", () => {
@@ -68,5 +77,19 @@ describe("ThemeToggle", () => {
     await user.click(await screen.findByRole("menuitem", { name: /dark/i }));
 
     expect(document.documentElement.dataset.theme).toBe("dark");
+  });
+
+  it("localizes trigger aria-label and menu items in Spanish", async () => {
+    await i18n.changeLanguage("es");
+    const user = userEvent.setup();
+    renderToggle();
+
+    const trigger = screen.getByRole("button");
+    expect(trigger).toHaveAccessibleName("Alternar tema (Automático)");
+
+    await user.click(trigger);
+    expect(await screen.findByRole("menuitem", { name: "Claro" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Oscuro" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Automático" })).toBeInTheDocument();
   });
 });

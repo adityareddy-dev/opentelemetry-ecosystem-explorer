@@ -60,7 +60,9 @@
       },
       "authors": "OpenTelemetry Authors",
       "docsLicense": "Docs",
-      "ccBy": "CC BY 4.0"
-    }
+      "ccBy": "CC BY 4.0",
+      "present": "present"
+    },
+    "loading": "Loading…"
   }
 }
