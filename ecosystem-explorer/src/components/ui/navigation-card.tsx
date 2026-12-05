@@ -29,6 +29,8 @@ interface NavigationCardProps {
    * the arrow as a circular button at the end, for cards that share a column.
    */
   variant?: "default" | "featured" | "compact";
+  /** Heading element for the title, so the card can sit at the right level in the page outline. */
+  headingLevel?: "h2" | "h3";
 }
 
 function GridPattern({ patternId }: { patternId: string }) {
@@ -66,6 +68,7 @@ export function NavigationCard({
   href,
   icon,
   variant = "default",
+  headingLevel: Heading = "h3",
 }: NavigationCardProps) {
   const patternId = `grid${href.replace(/\//g, "-")}`;
 
@@ -80,9 +83,9 @@ export function NavigationCard({
           </div>
 
           <div className="relative z-10 min-w-0 flex-1">
-            <h3 className="group-hover:text-primary mb-1 text-lg font-semibold text-[hsl(var(--secondary-hsl))] transition-colors">
+            <Heading className="group-hover:text-primary mb-1 text-lg font-semibold text-[hsl(var(--secondary-hsl))] transition-colors">
               {title}
-            </h3>
+            </Heading>
             <p className="text-muted-foreground text-sm leading-relaxed">{description}</p>
           </div>
 
@@ -116,9 +119,9 @@ export function NavigationCard({
 
           <div className="min-w-0 flex-1">
             <div className="mb-2 flex items-center justify-between gap-2">
-              <h3 className="group-hover:text-primary text-xl font-semibold text-[hsl(var(--secondary-hsl))] transition-colors sm:text-2xl">
+              <Heading className="group-hover:text-primary text-xl font-semibold text-[hsl(var(--secondary-hsl))] transition-colors sm:text-2xl">
                 {title}
-              </h3>
+              </Heading>
 
               {!featured && (
                 <ArrowRight className="text-muted-foreground group-hover:text-primary h-5 w-5 flex-shrink-0 transition-all duration-300 group-hover:translate-x-1" />
