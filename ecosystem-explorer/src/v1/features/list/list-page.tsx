@@ -34,6 +34,7 @@
  */
 
 import { Loader2 } from "lucide-react";
+import { Trans, useTranslation } from "react-i18next";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import type { CollectorComponentType } from "@/components/ui/type-stripe-colors";
@@ -180,6 +181,7 @@ function computeCounts(rows: ListRow[]): FacetCounts {
 }
 
 export function CollectorListPageV1() {
+  const { t } = useTranslation("list");
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const filters = useMemo(() => parseFilters(searchParams), [searchParams]);
@@ -263,9 +265,9 @@ export function CollectorListPageV1() {
     <div className="td-list-page">
       <SubNav
         crumbs={[
-          { label: "Explorer", href: "/" },
-          { label: "Collector", href: "/collector" },
-          { label: "Components" },
+          { label: t("collector.breadcrumbs.explorer"), href: "/" },
+          { label: t("collector.breadcrumbs.collector"), href: "/collector" },
+          { label: t("collector.breadcrumbs.components") },
         ]}
       />
 
@@ -273,12 +275,20 @@ export function CollectorListPageV1() {
         <div className="td-box__container">
           <div className="td-list-page__heading">
             <h1 className="td-list-page__title">
-              <span className="td-cover-block__title-accent">Collector</span> components
+              <Trans
+                i18nKey="collector.heading"
+                ns="list"
+                components={{ accent: <span className="td-cover-block__title-accent" /> }}
+              />
             </h1>
             <p className="td-list-page__count" aria-live="polite">
               {loading
-                ? "Loading components…"
-                : `Showing ${pagedRows.length} of ${filteredRows.length} (${allRows.length} total)`}
+                ? t("collector.loading")
+                : t("collector.showing", {
+                    shown: pagedRows.length,
+                    filtered: filteredRows.length,
+                    total: allRows.length,
+                  })}
             </p>
           </div>
           <div className="td-list-page__controls">
@@ -313,7 +323,7 @@ export function CollectorListPageV1() {
 
             {error && (
               <div role="alert" className="td-empty">
-                <p className="td-empty__title">Couldn't load components</p>
+                <p className="td-empty__title">{t("collector.loadError")}</p>
                 <p className="td-empty__lead">{String(error)}</p>
               </div>
             )}
@@ -321,7 +331,7 @@ export function CollectorListPageV1() {
             {!error && loading && (
               <div className="td-list-loading" role="status" aria-live="polite">
                 <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
-                <span>Loading components…</span>
+                <span>{t("collector.loading")}</span>
               </div>
             )}
 

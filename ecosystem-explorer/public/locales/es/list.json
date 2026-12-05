@@ -88,5 +88,16 @@
       "latest": "Más reciente",
       "deprecated": "Obsoletos"
     }
+  },
+  "collector": {
+    "breadcrumbs": {
+      "explorer": "Explorador",
+      "collector": "Collector",
+      "components": "Componentes"
+    },
+    "heading": "Componentes del <accent>Collector</accent>",
+    "loading": "Cargando componentes…",
+    "showing": "Mostrando {{shown}} de {{filtered}} ({{total}} en total)",
+    "loadError": "No se pudieron cargar los componentes"
   }
 }

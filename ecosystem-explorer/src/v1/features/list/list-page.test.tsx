@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 import { cleanup, render, screen } from "@testing-library/react";
+import i18n from "i18next";
+import listEs from "../../../../public/locales/es/list.json";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -333,5 +335,20 @@ describe("CollectorListPageV1", () => {
     expect(screen.getByTestId("location")).toHaveTextContent("density=cards");
     expect(window.localStorage.getItem("explorer:listDensity")).toBe("cards");
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  it("renders localized Spanish heading, breadcrumbs, and count", async () => {
+    i18n.addResourceBundle("es", "list", listEs);
+    await i18n.changeLanguage("es");
+    try {
+      renderPage();
+      expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(
+        "Componentes del Collector"
+      );
+      expect(screen.getByText(/Mostrando \d+ de \d+ \(\d+ en total\)/)).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Explorador" })).toBeInTheDocument();
+    } finally {
+      await i18n.changeLanguage("en");
+    }
   });
 });

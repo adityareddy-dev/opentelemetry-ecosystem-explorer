@@ -11,10 +11,15 @@
   },
   "pipelineAnatomy": {
     "defaultTitle": "Pipeline anatomy",
-    "stageAriaLabel": "{{label}} — {{count}} components"
+    "stageAriaLabel": "{{label}} — {{count}} components",
+    "loadingAriaLabel": "{{title}} loading"
   },
   "quickEntry": {
     "defaultTitle": "Quick entries",
     "opensInNewTab": "(opens in a new tab)"
+  },
+  "breadcrumbs": {
+    "explorer": "Explorer",
+    "ecosystems": "Ecosystems"
   }
 }
