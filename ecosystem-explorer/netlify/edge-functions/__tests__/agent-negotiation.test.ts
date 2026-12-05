@@ -383,6 +383,114 @@ describe("agent-negotiation HTML metadata injection", () => {
     expect(deep?.status).toBe(404);
   });
 
+  describe("JavaScript package pages", () => {
+    const JS_ROUTES = {
+      "/javascript/instrumentation": { title: "JavaScript Instrumentations — X", description: "d" },
+      "/javascript/instrumentation/instrumentation-express": {
+        title: "@opentelemetry/instrumentation-express — OpenTelemetry JavaScript",
+        description: "OpenTelemetry instrumentation for express http web application framework",
+      },
+      "/javascript/instrumentation/browser-instrumentation": {
+        title: "@opentelemetry/browser-instrumentation — OpenTelemetry JavaScript",
+        description: "OpenTelemetry browser instrumentations.",
+      },
+      "/javascript/instrumentation/instrumentation-socket.io": {
+        title: "@opentelemetry/instrumentation-socket.io — OpenTelemetry JavaScript",
+        description: "d",
+      },
+    };
+
+    it("serves a listed package page its manifest metadata and Markdown alternate", async () => {
+      const handler = await freshHandler();
+      const res = await handler(
+        get("/javascript/instrumentation/instrumentation-express"),
+        htmlContextWithMd(JS_ROUTES, {
+          "/javascript/instrumentation/instrumentation-express.md":
+            "# @opentelemetry/instrumentation-express",
+        })
+      );
+      expect(res?.status).toBe(200);
+      expect(res?.headers.get("link")).toBe(
+        "<https://explorer.opentelemetry.io/javascript/instrumentation/instrumentation-express.md>" +
+          '; rel="alternate"; type="text/markdown"'
+      );
+      const html = await res!.text();
+      expect(html).toContain(
+        "<title>@opentelemetry/instrumentation-express — OpenTelemetry JavaScript</title>"
+      );
+      expect(html).toContain(
+        'rel="canonical" href="https://explorer.opentelemetry.io/javascript/instrumentation/instrumentation-express"'
+      );
+    });
+
+    it("keeps ?version= out of the lookup and the canonical URL", async () => {
+      const handler = await freshHandler();
+      const res = await handler(
+        get("/javascript/instrumentation/browser-instrumentation?version=0.2.0"),
+        htmlContext(JS_ROUTES)
+      );
+      expect(res?.status).toBe(200);
+      const html = await res!.text();
+      expect(html).toContain(
+        "<title>@opentelemetry/browser-instrumentation — OpenTelemetry JavaScript</title>"
+      );
+      expect(html).toContain(
+        'rel="canonical" href="https://explorer.opentelemetry.io/javascript/instrumentation/browser-instrumentation"'
+      );
+    });
+
+    it("treats a dotted package slug as a page, not a static asset", async () => {
+      const handler = await freshHandler();
+      const res = await handler(
+        get("/javascript/instrumentation/instrumentation-socket.io"),
+        htmlContext(JS_ROUTES)
+      );
+      expect(res?.status).toBe(200);
+      expect(await res!.text()).toContain(
+        "<title>@opentelemetry/instrumentation-socket.io — OpenTelemetry JavaScript</title>"
+      );
+    });
+
+    it("404s unknown packages and deeper paths even when the catalogue is enabled", async () => {
+      const handler = await freshHandler();
+      const context = htmlContext(JS_ROUTES);
+      const unknown = await handler(get("/javascript/instrumentation/nope-xyz"), context);
+      expect(unknown?.status).toBe(404);
+      const deep = await handler(
+        get("/javascript/instrumentation/instrumentation-express/extra"),
+        context
+      );
+      expect(deep?.status).toBe(404);
+    });
+
+    it("404s package pages when the build did not enable the JavaScript catalogue", async () => {
+      // A disabled build's routes.json has no /javascript entries at all.
+      const handler = await freshHandler();
+      const context = htmlContext({ "/": { title: "Home", description: "d" } });
+      const list = await handler(get("/javascript/instrumentation"), context);
+      expect(list?.status).toBe(404);
+      const detail = await handler(
+        get("/javascript/instrumentation/instrumentation-express"),
+        context
+      );
+      expect(detail?.status).toBe(404);
+    });
+
+    it("serves the package Markdown for Accept: text/markdown", async () => {
+      const handler = await freshHandler();
+      const res = await handler(
+        get("/javascript/instrumentation/instrumentation-express", { accept: "text/markdown" }),
+        htmlContextWithMd(JS_ROUTES, {
+          "/javascript/instrumentation/instrumentation-express.md":
+            "# @opentelemetry/instrumentation-express",
+        })
+      );
+      expect(res?.status).toBe(200);
+      expect(res?.headers.get("content-type")).toBe("text/markdown; charset=UTF-8");
+      expect(await res!.text()).toBe("# @opentelemetry/instrumentation-express");
+    });
+  });
+
   it("normalizes /index.html and trailing slashes to the canonical route", async () => {
     const routes = {
       "/": { title: "Home", description: "d" },

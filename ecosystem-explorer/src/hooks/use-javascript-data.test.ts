@@ -15,18 +15,29 @@
  */
 import { describe, it, expect, vi, beforeEach } from "vite-plus/test";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { useJavascriptIndex, useJavascriptPackage } from "./use-javascript-data";
-import type { JavascriptIndex, JavascriptPackage } from "@/types/javascript";
+import {
+  useJavascriptConformance,
+  useJavascriptIndex,
+  useJavascriptPackage,
+  useJavascriptRelease,
+} from "./use-javascript-data";
+import type {
+  JavascriptIndex,
+  JavascriptPackage,
+  JavascriptPackageConformance,
+} from "@/types/javascript";
 
 vi.mock("@/lib/api/javascript-data", () => ({
   loadIndex: vi.fn(),
   loadPackage: vi.fn(),
+  loadConformance: vi.fn(),
 }));
 
 import * as javascriptData from "@/lib/api/javascript-data";
 
 const loadIndex = javascriptData.loadIndex as ReturnType<typeof vi.fn>;
 const loadPackage = javascriptData.loadPackage as ReturnType<typeof vi.fn>;
+const loadConformance = javascriptData.loadConformance as ReturnType<typeof vi.fn>;
 
 const index: JavascriptIndex = { ecosystem: "javascript", packages: [] };
 const express: JavascriptPackage = { name: "instrumentation-express" };
@@ -173,5 +184,95 @@ describe("useJavascriptPackage", () => {
     });
 
     expect(result.current.data?.node_engine).toBe("new");
+  });
+});
+
+describe("useJavascriptRelease", () => {
+  it("waits without fetching while there is no index", () => {
+    const { result } = renderHook(() =>
+      useJavascriptRelease(null, "instrumentation-express", "0.70.0")
+    );
+    expect(result.current).toEqual({ data: null, loading: false, error: null });
+    expect(loadPackage).not.toHaveBeenCalled();
+  });
+
+  it("loads the release through the index the page already holds", async () => {
+    loadPackage.mockResolvedValue(express);
+
+    const { result } = renderHook(() =>
+      useJavascriptRelease(index, "instrumentation-express", "0.70.0")
+    );
+    expect(result.current.loading).toBe(true);
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.data).toEqual(express);
+    expect(loadPackage).toHaveBeenCalledWith("instrumentation-express", "0.70.0", index);
+  });
+
+  it("never returns the previous release on the first render after the version changes", async () => {
+    loadPackage.mockImplementation((_name: string, version?: string) =>
+      version === "0.69.0" ? Promise.resolve(express) : new Promise(() => {})
+    );
+    const seen: Array<JavascriptPackage | null> = [];
+    const { result, rerender } = renderHook(
+      ({ version }) => {
+        const state = useJavascriptRelease(index, "instrumentation-express", version);
+        seen.push(state.data);
+        return state;
+      },
+      { initialProps: { version: "0.69.0" } }
+    );
+    await waitFor(() => expect(result.current.data).toEqual(express));
+
+    seen.length = 0;
+    rerender({ version: "0.70.0" });
+    expect(seen[0]).toBeNull();
+    expect(result.current.loading).toBe(true);
+  });
+
+  it("reports a failed load as an error", async () => {
+    loadPackage.mockRejectedValue(new Error('JavaScript package "x" has no release 9.9.9'));
+
+    const { result } = renderHook(() => useJavascriptRelease(index, "x", "9.9.9"));
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.error?.message).toContain("no release");
+  });
+});
+
+describe("useJavascriptConformance", () => {
+  const conformance = {
+    name: "browser-instrumentation",
+    npm_package: "@opentelemetry/browser-instrumentation",
+    package_version: null,
+  } as unknown as JavascriptPackageConformance;
+
+  it("waits without fetching while there is no index", () => {
+    const { result } = renderHook(() => useJavascriptConformance(null, "browser-instrumentation"));
+    expect(result.current.loading).toBe(false);
+    expect(loadConformance).not.toHaveBeenCalled();
+  });
+
+  it("loads the unversioned conformance file once per package", async () => {
+    loadConformance.mockResolvedValue(conformance);
+
+    const { result, rerender } = renderHook(() =>
+      useJavascriptConformance(index, "browser-instrumentation")
+    );
+
+    await waitFor(() => expect(result.current.data).toEqual(conformance));
+    expect(loadConformance).toHaveBeenCalledWith("browser-instrumentation", index);
+
+    rerender();
+    expect(loadConformance).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports a failed load as an error", async () => {
+    loadConformance.mockRejectedValue(new Error("network down"));
+
+    const { result } = renderHook(() => useJavascriptConformance(index, "browser-instrumentation"));
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.error?.message).toBe("network down");
   });
 });

@@ -17,7 +17,8 @@
 /**
  * Build step (runs after `vite build`, alongside generate-agent-docs) that emits:
  *   - dist/seo/routes.json — canonical pathname -> { title, description } for every
- *     static route and every latest-version detail page. Consumed by the edge
+ *     static route and every latest-version detail page (JavaScript package pages
+ *     only when the JavaScript catalogue is enabled). Consumed by the edge
  *     function to inject per-page metadata for social scrapers / non-JS crawlers.
  *   - dist/sitemap.xml — the full crawlable URL set (~500 URLs), absolute against
  *     the production origin. Overwrites the copy Vite emits from public/.
@@ -35,8 +36,10 @@ import {
   activeStaticRouteMeta,
   collectorDetailPath,
   instrumentationDetailPath,
+  javascriptDetailPath,
   deriveCollectorMeta,
   deriveInstrumentationMeta,
+  deriveJavascriptMeta,
 } from "../src/lib/seo/derive.ts";
 
 const isTruthyEnv = (value) => ["true", "1", "yes"].includes((value ?? "").toLowerCase());
@@ -137,6 +140,26 @@ async function javaAgentRoutes() {
   return routes;
 }
 
+/**
+ * Resolves every catalogued JavaScript package to canonical path -> meta. Only
+ * runs when the JavaScript catalogue is enabled for this build; the edge treats
+ * anything missing from routes.json as a 404, so a disabled build leaves these
+ * pages unknown, matching the SPA.
+ */
+async function javascriptRoutes() {
+  const routes = {};
+  if (!JAVASCRIPT_ENABLED) return routes;
+  const index = await readJson("data/javascript/index.json");
+  for (const pkg of index.packages || []) {
+    if (!pkg?.name || !Array.isArray(pkg.releases) || pkg.releases.length === 0) {
+      console.warn(`[WARN] JavaScript package without releases skipped: ${pkg?.name}`);
+      continue;
+    }
+    routes[javascriptDetailPath(pkg)] = deriveJavascriptMeta(pkg);
+  }
+  return routes;
+}
+
 const xmlEscape = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 const DOC_RESOURCE_SET = new Set(DOC_RESOURCE_URLS);
@@ -166,6 +189,7 @@ async function generateSeo() {
     ...activeStaticRouteMeta(JAVASCRIPT_ENABLED),
     ...(await collectorRoutes()),
     ...(await javaAgentRoutes()),
+    ...(await javascriptRoutes()),
   };
 
   // routes.json — sorted keys for stable diffs.

@@ -17,7 +17,7 @@
 import fs from "fs/promises";
 import path from "path";
 import { fileURLToPath } from "url";
-import { activeStaticRouteMeta } from "../src/lib/seo/derive.ts";
+import { activeStaticRouteMeta, javascriptDetailPath } from "../src/lib/seo/derive.ts";
 import {
   assertValidHistory,
   revisionKey,
@@ -178,9 +178,25 @@ function buildJavaAgentVersions(versions) {
  * individual component/instrumentation or top-level pages, so those are
  * documented with the `.md` suffix only.)
  */
-function buildLlmsTxt(staticPages, collectorPages, javaPages, semconvPages = []) {
+function buildLlmsTxt(
+  staticPages,
+  collectorPages,
+  javaPages,
+  semconvPages = [],
+  javascriptPages = []
+) {
   const pageList = (pages) =>
     pages.map(({ label, pageUrl }) => `- [${label}](${pageUrl})`).join("\n");
+  // Only builds with the JavaScript catalogue enabled have these pages.
+  const javascriptSection = javascriptPages.length
+    ? `
+## JavaScript Instrumentations
+
+Every package below has a Markdown page (append \`.md\` to the URL). Package data comes from \`/data/javascript/index.json\`, which lists each package's releases and the content-addressed file for each one (\`/data/javascript/packages/{name}/{name}-{hash}.json\`).
+
+${pageList(javascriptPages)}
+`
+    : "";
 
   return `# OpenTelemetry Ecosystem Explorer
 
@@ -267,7 +283,7 @@ ${pageList(collectorPages)}
 Every instrumentation below has a Markdown page (append \`.md\` to the URL):
 
 ${pageList(javaPages)}
-`;
+${javascriptSection}`;
 }
 
 const escapeCell = (value) =>
@@ -563,6 +579,194 @@ export function buildJavaInstrumentationPage(instr, jsonUrl, latestJsonUrl) {
   }
   lines.push(
     `- **JSON (pinned)**: [${jsonUrl}](${jsonUrl})`,
+    `- **Explore**: [${pageUrl}](${pageUrl})`,
+    ""
+  );
+  return lines.join("\n");
+}
+
+const GITHUB_REPOSITORY = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+
+/** Returns `raw` when it parses as an http(s) URL (with Markdown link parens escaped), otherwise null. */
+function safeHttpUrl(raw) {
+  const value = typeof raw === "string" ? raw.trim() : "";
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    return url.href.replace(/\(/g, "%28").replace(/\)/g, "%29");
+  } catch {
+    return null;
+  }
+}
+
+/** `https://github.com/{owner}/{repo}` for an `owner/repo` string, or null. */
+function githubRepositoryUrl(repository) {
+  if (typeof repository !== "string" || !GITHUB_REPOSITORY.test(repository)) return null;
+  if (repository.split("/").some((part) => part === "." || part === "..")) return null;
+  return safeHttpUrl(`https://github.com/${repository}`);
+}
+
+const JS_COVERAGE_LEVELS = [
+  ["required", "Required"],
+  ["conditionally_required_conditional", "Conditionally required"],
+  ["recommended", "Recommended"],
+  ["recommended_conditional", "Recommended (conditional)"],
+  ["opt_in", "Opt-in"],
+];
+
+/**
+ * Builds a per-package Markdown page for a JavaScript instrumentation package.
+ *
+ * `entry` is the package's `index.json` record (releases, current `related` and
+ * `conformance` pointers) and `pkg` its latest release file. `catalogue` maps npm
+ * package names to catalogued package names, so related packages that have their
+ * own page link to it.
+ */
+export function buildJavascriptPackagePage(entry, pkg, jsonUrl, catalogue = new Map()) {
+  const label = entry.npm_package || pkg.npm_package || entry.name;
+  const pageUrl = javascriptDetailPath(entry);
+  const releases = Array.isArray(entry.releases) ? entry.releases : [];
+  const isBrowser = (pkg.platform ?? entry.platform) === "browser";
+  const autoNode = pkg.in_auto_instrumentations_node ?? entry.in_auto_instrumentations_node;
+  const lines = [
+    `# ${label}`,
+    "",
+    "<!-- llms-txt-link: /llms.txt -->",
+    "",
+    `> OpenTelemetry JavaScript ${isBrowser ? "browser " : ""}instrumentation package`,
+    "",
+  ];
+  const description = pkg.description || entry.description;
+  if (description) {
+    lines.push(description, "");
+  }
+  lines.push(`- **Name**: \`${entry.name}\``);
+  if (label !== entry.name) {
+    lines.push(`- **npm package**: \`${label}\``);
+  }
+  if (releases.length) {
+    lines.push(
+      `- **Latest version**: \`${releases[0].version}\``,
+      `- **Releases**: ${releases.map((r) => `\`${r.version}\``).join(", ")}`
+    );
+  }
+  lines.push(`- **Platform**: ${isBrowser ? "Browser" : "Node.js"}`);
+  lines.push(
+    `- **Node auto-instrumentation**: ${
+      autoNode ? "Included in `@opentelemetry/auto-instrumentations-node`" : "Not included"
+    }`
+  );
+  if (pkg.node_engine) {
+    lines.push(`- **Node.js engine**: \`${pkg.node_engine}\``);
+  }
+  const repositoryUrl = githubRepositoryUrl(pkg.repository);
+  if (repositoryUrl) {
+    lines.push(`- **Repository**: [${pkg.repository}](${repositoryUrl})`);
+  } else if (pkg.repository) {
+    lines.push(`- **Repository**: \`${pkg.repository}\``);
+  }
+  if (pkg.source_path) {
+    lines.push(`- **Source path**: \`${pkg.source_path}\``);
+  }
+  lines.push("");
+
+  if (Array.isArray(pkg.supported_versions) && pkg.supported_versions.length) {
+    lines.push(
+      "## Supported Versions",
+      "",
+      "| Library | Version range | Source |",
+      "| --- | --- | --- |"
+    );
+    for (const row of pkg.supported_versions) {
+      lines.push(
+        `| \`${escapeCell(row.package)}\` | \`${escapeCell(row.version_range)}\` | ${escapeCell(row.source)} |`
+      );
+    }
+    lines.push("");
+  }
+
+  if (Array.isArray(pkg.tested_versions) && pkg.tested_versions.length) {
+    lines.push(
+      "## Tested Versions",
+      "",
+      "| Library | Range | Mode | Excluded | Source |",
+      "| --- | --- | --- | --- | --- |"
+    );
+    for (const row of pkg.tested_versions) {
+      lines.push(
+        `| \`${escapeCell(row.package)}\` | \`${escapeCell(row.range)}\` | ${escapeCell(row.mode)} | ${escapeCell(row.exclude)} | ${escapeCell(row.source)} |`
+      );
+    }
+    lines.push("");
+  }
+
+  if (Array.isArray(pkg.modules) && pkg.modules.length) {
+    lines.push(
+      "## Bundled Modules",
+      "",
+      "| Module | Import path | Source path | Scope name |",
+      "| --- | --- | --- | --- |"
+    );
+    for (const mod of pkg.modules) {
+      lines.push(
+        `| \`${escapeCell(mod.name)}\` | \`${escapeCell(mod.import_path)}\` | \`${escapeCell(mod.source_path)}\` | ${mod.scope_name ? `\`${escapeCell(mod.scope_name)}\`` : ""} |`
+      );
+    }
+    lines.push("");
+  }
+
+  const related = Array.isArray(entry.related) ? entry.related : [];
+  if (related.length) {
+    lines.push("## Related Packages", "");
+    for (const item of related) {
+      const name = catalogue.get(item.npm_package);
+      const target = name
+        ? `[${item.npm_package}](${javascriptDetailPath({ name })})`
+        : `\`${item.npm_package}\``;
+      const parts = [target];
+      if (item.import_path) parts.push(`import \`${item.import_path}\``);
+      let line = `- ${parts.join(", ")}`;
+      if (item.note) line += `: ${String(item.note).replace(/\s+/g, " ").trim()}`;
+      const links = [
+        ["Source", safeHttpUrl(item.source_url)],
+        ["Reference", safeHttpUrl(item.reference_url)],
+      ].filter(([, url]) => url);
+      if (links.length) line += ` (${links.map(([text, url]) => `[${text}](${url})`).join(", ")})`;
+      lines.push(line);
+    }
+    lines.push("");
+  }
+
+  const conformance = entry.conformance;
+  if (conformance && typeof conformance === "object") {
+    lines.push(
+      "## Browser Conformance",
+      "",
+      "Unversioned, scenario-level coverage from a pinned conformance run. It is not tied to a package release.",
+      "",
+      `- **Semantic conventions**: \`${conformance.registry_ref}\``,
+      `- **Scenario classes**: ${(conformance.scenario_classes || []).map((c) => `\`${c}\``).join(", ")}`,
+      `- **Findings**: ${conformance.summary?.findings ?? 0}`,
+      `- **JSON**: [/data/javascript/conformance/${entry.name}/${entry.name}-${conformance.hash}.json](/data/javascript/conformance/${entry.name}/${entry.name}-${conformance.hash}.json)`,
+      ""
+    );
+    const rows = JS_COVERAGE_LEVELS.filter(([key]) => conformance.summary?.[key]);
+    if (rows.length) {
+      lines.push("| Requirement level | Emitted | Declared |", "| --- | --- | --- |");
+      for (const [key, text] of rows) {
+        const bucket = conformance.summary[key];
+        lines.push(`| ${text} | ${bucket.emitted} | ${bucket.declared} |`);
+      }
+      lines.push("");
+    }
+  }
+
+  lines.push(
+    "## Data",
+    "",
+    `- **JSON (latest release)**: [${jsonUrl}](${jsonUrl})`,
+    "- **Release index**: [/data/javascript/index.json](/data/javascript/index.json)",
     `- **Explore**: [${pageUrl}](${pageUrl})`,
     ""
   );
@@ -1125,6 +1329,64 @@ async function generateJavaPages(publicPath) {
 }
 
 /**
+ * Generates a Markdown page for every JavaScript package from its latest release,
+ * written at `/javascript/instrumentation/{name}.md`, and returns the
+ * `{ label, pageUrl }` listing for llms.txt. Writes nothing unless the JavaScript
+ * catalogue is enabled, so the pages exist exactly when generate-seo lists the
+ * routes.
+ *
+ * Exported for tests; `outDir` defaults to `dist`.
+ */
+export async function generateJavascriptPages(
+  publicPath,
+  outDir = distDir,
+  enabled = JAVASCRIPT_ENABLED
+) {
+  const pages = [];
+  if (!enabled) return pages;
+
+  const index = JSON.parse(
+    await fs.readFile(path.join(publicPath, "data/javascript/index.json"), "utf-8")
+  );
+  const packages = Array.isArray(index.packages) ? index.packages : [];
+  const catalogue = new Map(
+    packages.filter((p) => p?.npm_package && p?.name).map((p) => [p.npm_package, p.name])
+  );
+
+  const pagesDir = path.join(outDir, "javascript/instrumentation");
+  await fs.mkdir(pagesDir, { recursive: true });
+  for (const entry of packages) {
+    const latest = Array.isArray(entry?.releases) ? entry.releases[0] : undefined;
+    if (!entry?.name || !latest) {
+      console.warn(`[WARN] JavaScript package without releases skipped: ${entry?.name}`);
+      continue;
+    }
+    const { name } = entry;
+    const { hash } = latest;
+    try {
+      const pkg = JSON.parse(
+        await fs.readFile(
+          path.join(publicPath, `data/javascript/packages/${name}/${name}-${hash}.json`),
+          "utf-8"
+        )
+      );
+      const jsonUrl = `/data/javascript/packages/${name}/${name}-${hash}.json`;
+      await fs.writeFile(
+        path.join(pagesDir, `${name}.md`),
+        buildJavascriptPackagePage(entry, pkg, jsonUrl, catalogue)
+      );
+      pages.push({
+        label: entry.npm_package || name,
+        pageUrl: javascriptDetailPath(entry),
+      });
+    } catch (e) {
+      console.warn(`[WARN] Could not generate JavaScript page for ${name}: ${e.message}`);
+    }
+  }
+  return pages;
+}
+
+/**
  * Generates agent-accessible documentation in the dist directory.
  */
 async function generateDocs() {
@@ -1162,11 +1424,19 @@ async function generateDocs() {
   console.log(` - Generated ${collectorPages.length} Collector component pages`);
   const javaPages = await generateJavaPages(publicDir);
   console.log(` - Generated ${javaPages.length} Java agent instrumentation pages`);
+  const javascriptPages = await generateJavascriptPages(publicDir);
+  console.log(` - Generated ${javascriptPages.length} JavaScript package pages`);
   await writeLatestJsonAliases(publicDir);
   const semconv = await writeSemanticConventionsHistory(publicDir);
   console.log(` - Generated ${semconv.pages.length} semantic convention history pages`);
 
-  const llmsTxt = buildLlmsTxt(staticPages, collectorPages, javaPages, semconv.pages);
+  const llmsTxt = buildLlmsTxt(
+    staticPages,
+    collectorPages,
+    javaPages,
+    semconv.pages,
+    javascriptPages
+  );
 
   await fs.writeFile(path.join(collectorAgentDir, "index.md"), collectorIndexMd);
   console.log(" - Generated dist/agent/collector/index.md");

@@ -203,6 +203,57 @@ describe.skipIf(!hasDist)("agent-negotiation against the built dist/", () => {
     expect(res?.headers.get("content-type")).toBe("text/plain; charset=UTF-8");
   });
 
+  // The same suite runs against legacy, V1 and V1 + JavaScript builds. Whether
+  // the build enabled the JavaScript catalogue is read from its own manifest, and
+  // every JavaScript surface (pages, Markdown, sitemap, llms.txt) must agree.
+  describe("JavaScript package pages follow the build's catalogue flag", () => {
+    const routes = (): Record<string, { title: string; description: string }> =>
+      JSON.parse(readFileSync(join(distDir, "seo/routes.json"), "utf-8"));
+    const javascriptEnabled = () => "/javascript/instrumentation" in routes();
+    const detail = "/javascript/instrumentation/instrumentation-express";
+
+    it("lists package pages exactly when the list page is listed", () => {
+      const detailRoutes = Object.keys(routes()).filter((route) =>
+        route.startsWith("/javascript/instrumentation/")
+      );
+      if (javascriptEnabled()) {
+        expect(detailRoutes).toContain(detail);
+        expect(detailRoutes).toContain("/javascript/instrumentation/browser-instrumentation");
+      } else {
+        expect(detailRoutes).toEqual([]);
+      }
+      const sitemap = readFileSync(join(distDir, "sitemap.xml"), "utf-8");
+      const llms = readFileSync(join(distDir, "llms.txt"), "utf-8");
+      expect(sitemap.includes(`https://explorer.opentelemetry.io${detail}<`)).toBe(
+        javascriptEnabled()
+      );
+      expect(llms.includes(`(${detail})`)).toBe(javascriptEnabled());
+      expect(existsSync(join(distDir, `${detail}.md`))).toBe(javascriptEnabled());
+    });
+
+    it("answers a package page 200 with its metadata when enabled, 404 otherwise", async () => {
+      const res = await run(detail);
+      if (!javascriptEnabled()) {
+        expect(res?.status).toBe(404);
+        return;
+      }
+      expect(res?.status).toBe(200);
+      const html = await res!.text();
+      expect(html).toContain(`<title>${routes()[detail].title}</title>`);
+      expect(html).toContain(
+        `<link rel="canonical" href="https://explorer.opentelemetry.io${detail}" />`
+      );
+      expect(res?.headers.get("link")).toBe(
+        `<https://explorer.opentelemetry.io${detail}.md>; rel="alternate"; type="text/markdown"`
+      );
+    });
+
+    it("404s an unknown package in every build", async () => {
+      const res = await run("/javascript/instrumentation/nope-xyz-does-not-exist");
+      expect(res?.status).toBe(404);
+    });
+  });
+
   it("emits a Markdown page for every route in the SEO manifest", async () => {
     const routes = JSON.parse(readFileSync(join(distDir, "seo/routes.json"), "utf-8"));
     const missing = Object.keys(routes).filter(

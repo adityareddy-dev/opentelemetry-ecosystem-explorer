@@ -13,13 +13,18 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, it, expect } from "vite-plus/test";
 // @ts-expect-error -- untyped build script, imported for its pure page builders.
 import {
   buildJavaInstrumentationPage,
+  buildJavascriptPackagePage,
   buildCollectorComponentPage,
   buildStaticRoutePage,
   collectorSignals,
+  generateJavascriptPages,
   javaSignals,
 } from "./generate-agent-docs.mjs";
 
@@ -280,5 +285,130 @@ describe("agent docs: static route pages", () => {
     expect(page).not.toContain(semconv);
     expect(page).toContain("(/agent/collector/index.md)");
     expect(page).toContain("(/agent/javaagent/index.md)");
+  });
+});
+
+describe("agent docs: JavaScript package pages", () => {
+  const browserEntry = {
+    name: "browser-instrumentation",
+    npm_package: "@opentelemetry/browser-instrumentation",
+    description: "OpenTelemetry browser instrumentations.",
+    in_auto_instrumentations_node: false,
+    platform: "browser",
+    version: "0.13.0",
+    releases: [
+      { version: "0.13.0", hash: "aaa" },
+      { version: "0.2.0", hash: "bbb" },
+    ],
+    conformance: {
+      hash: "6b2325116363",
+      registry_ref: "v1.45.0",
+      scenario_classes: ["console", "web_vitals"],
+      summary: { findings: 5, required: { declared: 4, emitted: 4 } },
+    },
+  };
+  const browserPkg = {
+    name: "browser-instrumentation",
+    npm_package: "@opentelemetry/browser-instrumentation",
+    repository: "open-telemetry/opentelemetry-browser",
+    source_path: "packages/instrumentation",
+    platform: "browser",
+    modules: [
+      {
+        name: "web-vitals",
+        import_path: "@opentelemetry/browser-instrumentation/experimental/web-vitals",
+        source_path: "packages/instrumentation/src/web-vitals",
+        scope_name: "@opentelemetry/browser-instrumentation/web-vitals",
+      },
+    ],
+  };
+
+  it("renders modules, releases and the unversioned conformance summary", () => {
+    const md = buildJavascriptPackagePage(
+      browserEntry,
+      browserPkg,
+      "/data/javascript/packages/browser-instrumentation/browser-instrumentation-aaa.json"
+    );
+    expect(md).toContain("# @opentelemetry/browser-instrumentation");
+    expect(md).toContain("<!-- llms-txt-link: /llms.txt -->");
+    expect(md).toContain("- **Releases**: `0.13.0`, `0.2.0`");
+    expect(md).toContain(
+      "- **Repository**: [open-telemetry/opentelemetry-browser](https://github.com/open-telemetry/opentelemetry-browser)"
+    );
+    expect(md).toContain(
+      "| `web-vitals` | `@opentelemetry/browser-instrumentation/experimental/web-vitals` | `packages/instrumentation/src/web-vitals` | `@opentelemetry/browser-instrumentation/web-vitals` |"
+    );
+    expect(md).toContain("## Browser Conformance");
+    expect(md).toContain("It is not tied to a package release.");
+    expect(md).toContain("| Required | 4 | 4 |");
+    expect(md).toContain(
+      "/data/javascript/conformance/browser-instrumentation/browser-instrumentation-6b2325116363.json"
+    );
+    expect(md).toContain(
+      "- **Explore**: [/javascript/instrumentation/browser-instrumentation](/javascript/instrumentation/browser-instrumentation)"
+    );
+  });
+
+  it("links catalogued related packages to their page and drops unsafe URLs", () => {
+    const md = buildJavascriptPackagePage(
+      {
+        name: "instrumentation-browser-navigation",
+        npm_package: "@opentelemetry/instrumentation-browser-navigation",
+        releases: [{ version: "0.20.0", hash: "ccc" }],
+        related: [
+          {
+            npm_package: "@opentelemetry/browser-instrumentation",
+            import_path: "@opentelemetry/browser-instrumentation/experimental/navigation",
+            reference_url: "https://github.com/open-telemetry/opentelemetry-browser/issues/238",
+            source_url: "javascript:alert(1)",
+            note: "Successor for browser navigation instrumentation.",
+          },
+        ],
+      },
+      { name: "instrumentation-browser-navigation", repository: "not a repo" },
+      "/data/x.json",
+      new Map([["@opentelemetry/browser-instrumentation", "browser-instrumentation"]])
+    );
+    expect(md).toContain(
+      "- [@opentelemetry/browser-instrumentation](/javascript/instrumentation/browser-instrumentation)"
+    );
+    expect(md).toContain(
+      "[Reference](https://github.com/open-telemetry/opentelemetry-browser/issues/238)"
+    );
+    expect(md).not.toContain("javascript:");
+    expect(md).toContain("- **Repository**: `not a repo`");
+  });
+
+  it("writes pages only when the JavaScript catalogue is enabled", async () => {
+    const root = await mkdtemp(join(tmpdir(), "js-agent-docs-"));
+    try {
+      const publicPath = join(root, "public");
+      const pkgDir = join(publicPath, "data/javascript/packages/browser-instrumentation");
+      await mkdir(pkgDir, { recursive: true });
+      await writeFile(
+        join(publicPath, "data/javascript/index.json"),
+        JSON.stringify({ ecosystem: "javascript", packages: [browserEntry] })
+      );
+      await writeFile(join(pkgDir, "browser-instrumentation-aaa.json"), JSON.stringify(browserPkg));
+
+      const disabledOut = join(root, "disabled");
+      expect(await generateJavascriptPages(publicPath, disabledOut, false)).toEqual([]);
+      await expect(readdir(disabledOut)).rejects.toThrow();
+
+      const enabledOut = join(root, "enabled");
+      expect(await generateJavascriptPages(publicPath, enabledOut, true)).toEqual([
+        {
+          label: "@opentelemetry/browser-instrumentation",
+          pageUrl: "/javascript/instrumentation/browser-instrumentation",
+        },
+      ]);
+      const md = await readFile(
+        join(enabledOut, "javascript/instrumentation/browser-instrumentation.md"),
+        "utf-8"
+      );
+      expect(md).toContain("# @opentelemetry/browser-instrumentation");
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
   });
 });

@@ -123,6 +123,9 @@ async function fetchMarkdown(context: Context, mdPath: string): Promise<string |
 // Parameterized routes that are valid but not enumerated in routes.json (they
 // resolve client-side): versioned Collector lists and the Java instrumentation
 // version list, and Python package pages. Anything else not in the manifest is a real 404.
+// JavaScript package pages are deliberately not matched here: generate-seo lists
+// each one in routes.json only when the JavaScript catalogue is enabled for the
+// build, so the manifest alone decides whether they exist.
 function isDynamicKnownRoute(pathname: string): boolean {
   if (/^\/collector\/components\/[^/]+$/.test(pathname)) return true;
   if (/^\/java-agent\/instrumentation\/(latest|\d[\w.+-]*)$/.test(pathname)) return true;
