@@ -95,14 +95,14 @@ function Section({
 }) {
   const headingId = `${id}-title`;
   return (
-    <section id={id} className="td-js-detail-section" aria-labelledby={headingId}>
+    <section id={id} className="td-detail-section td-js-detail-section" aria-labelledby={headingId}>
       <div className="td-js-detail-section__head">
-        <h2 id={headingId} className="td-js-detail-section__title">
+        <h2 id={headingId} className="td-detail-section__title">
           {title}
         </h2>
         {aside}
       </div>
-      {lead && <p className="td-js-detail-section__lead">{lead}</p>}
+      {lead && <p className="td-detail-section__lead">{lead}</p>}
       {children}
     </section>
   );
@@ -298,7 +298,9 @@ export function SupportedVersionsSection({
   return (
     <Section id="supported" title={t("detail.supported.title")} lead={t("detail.supported.lead")}>
       {rows.length === 0 ? (
-        <p className="td-js-detail-section__empty">{t("detail.supported.empty")}</p>
+        <p className="td-detail-section__lead td-js-detail-section__empty">
+          {t("detail.supported.empty")}
+        </p>
       ) : (
         <div className="td-table-wrap">
           <table className="td-table td-js-detail-table">
@@ -347,7 +349,9 @@ export function TestedVersionsSection({
   return (
     <Section id="tested" title={t("detail.tested.title")} lead={t("detail.tested.lead")}>
       {rows.length === 0 ? (
-        <p className="td-js-detail-section__empty">{t("detail.tested.empty")}</p>
+        <p className="td-detail-section__lead td-js-detail-section__empty">
+          {t("detail.tested.empty")}
+        </p>
       ) : (
         <div className="td-table-wrap">
           <table className="td-table td-js-detail-table">
@@ -478,14 +482,21 @@ export function ConformanceSection({ loading, error, data }: ConformanceSectionP
   let body: ReactNode;
   if (error) {
     body = (
-      <p className="td-js-detail-section__empty td-js-detail-section__empty--error" role="alert">
+      <p
+        className="td-detail-section__lead td-js-detail-section__empty td-js-detail-section__empty--error"
+        role="alert"
+      >
         <AlertCircle className="h-4 w-4" aria-hidden focusable="false" />
         <span>{t("detail.conformance.error")}</span>
       </p>
     );
   } else if (loading || !data) {
     body = (
-      <p className="td-js-detail-section__empty" role="status" aria-live="polite">
+      <p
+        className="td-detail-section__lead td-js-detail-section__empty"
+        role="status"
+        aria-live="polite"
+      >
         <Loader2 className="h-4 w-4 animate-spin" aria-hidden focusable="false" />
         <span>{t("detail.conformance.loading")}</span>
       </p>
@@ -597,9 +608,7 @@ function ConformanceBody({ data }: { data: JavascriptPackageConformance }) {
 
       {rows.length > 0 && (
         <>
-          <h3 className="td-js-detail-section__subtitle">
-            {t("detail.conformance.coverageTitle")}
-          </h3>
+          <h3 className="td-detail-section__subtitle">{t("detail.conformance.coverageTitle")}</h3>
           <div className="td-table-wrap">
             <table className="td-table td-js-detail-table">
               <thead>
@@ -625,7 +634,7 @@ function ConformanceBody({ data }: { data: JavascriptPackageConformance }) {
 
       {signals.length > 0 && (
         <>
-          <h3 className="td-js-detail-section__subtitle">{t("detail.conformance.signalsTitle")}</h3>
+          <h3 className="td-detail-section__subtitle">{t("detail.conformance.signalsTitle")}</h3>
           <div className="td-table-wrap">
             <table className="td-table td-js-detail-table">
               <thead>
