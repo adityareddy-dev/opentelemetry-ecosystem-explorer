@@ -15,8 +15,10 @@
  */
 import { describe, it, expect, vi } from "vite-plus/test";
 import { render, screen, fireEvent } from "@testing-library/react";
+import i18n from "i18next";
 import { UnionRenderer } from "./union-renderer";
 import type { UnionNode } from "@/types/configuration";
+import javaAgentEs from "../../../../../public/locales/es/java-agent.json";
 
 const setValue = vi.fn();
 
@@ -129,6 +131,34 @@ describe("UnionRenderer", () => {
     render(<UnionRenderer node={n} depth={1} path="v" />);
     expect(screen.getByRole("tab", { name: "Boolean list" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Group list" })).toBeInTheDocument();
+  });
+
+  it("translates the label of an anonymous list variant", async () => {
+    const n: UnionNode = {
+      controlType: "union",
+      key: "v",
+      label: "V",
+      path: "v",
+      variants: [
+        { controlType: "string_list", key: "a", label: "Variant 0", path: "v" },
+        {
+          controlType: "list",
+          key: "b",
+          label: "Variant 1",
+          path: "v",
+          itemSchema: { controlType: "toggle", key: "item", label: "Item", path: "v.item" },
+        },
+      ],
+    };
+    i18n.addResourceBundle("es", "java-agent", javaAgentEs);
+    await i18n.changeLanguage("es");
+    try {
+      render(<UnionRenderer node={n} depth={1} path="v" />);
+      expect(screen.getByRole("tab", { name: "Lista de texto" })).toBeInTheDocument();
+      expect(screen.getByRole("tab", { name: "Lista de tipo Booleano" })).toBeInTheDocument();
+    } finally {
+      await i18n.changeLanguage("en");
+    }
   });
 
   it("falls back to a pretty controlType label when the schema label is 'Variant N'", () => {

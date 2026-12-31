@@ -15,7 +15,9 @@
  */
 import { describe, it, expect } from "vite-plus/test";
 import { render, screen, fireEvent } from "@testing-library/react";
+import i18n from "i18next";
 import { TruncatedDescription } from "./truncated-description";
+import commonEs from "../../../public/locales/es/common.json";
 
 const LONG = "Configure loggers. Wildcards * and ? are supported. Empty matches everything.";
 
@@ -52,6 +54,19 @@ describe("TruncatedDescription", () => {
     expect(button).toHaveAttribute("aria-expanded", "false");
     expect(button).toHaveTextContent("Show more");
     expect(screen.getByTestId("truncated-rest")).toHaveAttribute("hidden");
+  });
+
+  it("translates the toggle", async () => {
+    i18n.addResourceBundle("es", "common", commonEs);
+    await i18n.changeLanguage("es");
+    try {
+      render(<TruncatedDescription text={LONG} />);
+      const button = screen.getByRole("button", { name: "Mostrar más" });
+      fireEvent.click(button);
+      expect(button).toHaveTextContent("Mostrar menos");
+    } finally {
+      await i18n.changeLanguage("en");
+    }
   });
 
   it("links button and rest via aria-controls", () => {

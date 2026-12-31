@@ -13,6 +13,11 @@
     "unmaintained": "Sin mantenimiento",
     "new": "Nuevo"
   },
+  "description": {
+    "label": "Descripción",
+    "showMore": "Mostrar más",
+    "showLess": "Mostrar menos"
+  },
   "notFound": {
     "title": "404 - Página no encontrada",
     "description": "La página que buscas no existe. Es posible que hayas escrito la dirección incorrectamente o que la página haya sido movida.",

@@ -591,7 +591,24 @@
       "itemAdded": "Elemento agregado",
       "itemRemoved": "Elemento eliminado",
       "entryAdded": "Entrada agregada",
-      "entryRemoved": "Entrada eliminada"
+      "entryRemoved": "Entrada eliminada",
+      "minItems_one": "≥ {{count}} elemento",
+      "minItems_other": "≥ {{count}} elementos",
+      "maxItems_one": "≤ {{count}} elemento",
+      "maxItems_other": "≤ {{count}} elementos",
+      "itemRange": "{{min}}–{{max}} elementos"
+    },
+    "validation": {
+      "required": "Obligatorio",
+      "minimum": "Debe ser como mínimo {{limit}}",
+      "maximum": "Debe ser como máximo {{limit}}",
+      "exclusiveMinimum": "Debe ser mayor que {{limit}}",
+      "exclusiveMaximum": "Debe ser menor que {{limit}}",
+      "oneOf": "Debe ser uno de: {{values}}",
+      "minItems_one": "Debe tener al menos {{count}} elemento",
+      "minItems_other": "Debe tener al menos {{count}} elementos",
+      "maxItems_one": "Debe tener como máximo {{count}} elemento",
+      "maxItems_other": "Debe tener como máximo {{count}} elementos"
     },
     "sections": {
       "generalSettings": "Configuración general",
@@ -624,7 +641,8 @@
       "group": "Grupo",
       "union": "Variante",
       "pluginSelect": "Plugin",
-      "circularRef": "Referencia"
+      "circularRef": "Referencia",
+      "listOf": "Lista de tipo {{type}}"
     },
     "keyValueMap": {
       "add": "Agregar",
@@ -641,7 +659,10 @@
     "primitiveList": {
       "add": "Agregar",
       "addTooltip": "Agregar elemento a {{label}}",
-      "empty": "Sin elementos aún"
+      "empty": "Sin elementos aún",
+      "listAriaLabel": "Elementos de {{label}}",
+      "itemLabel": "Elemento {{index}}",
+      "removeTooltip": "Eliminar elemento {{index}}"
     },
     "fieldSection": {
       "expandTooltip": "Expandir {{label}}",

@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 import { useId, useMemo, useState, type JSX } from "react";
+import { useTranslation } from "react-i18next";
 import { truncateDescription } from "@/lib/truncate-description";
 import { MarkdownDescription } from "./markdown-description";
 
@@ -28,6 +29,7 @@ export function TruncatedDescription({
   className,
   maxChars,
 }: TruncatedDescriptionProps): JSX.Element | null {
+  const { t } = useTranslation("common");
   const [expanded, setExpanded] = useState(false);
   const tailId = useId();
   const { summary, rest } = useMemo(() => truncateDescription(text, maxChars), [text, maxChars]);
@@ -47,7 +49,7 @@ export function TruncatedDescription({
               aria-controls={tailId}
               className="text-primary underline-offset-2 hover:underline"
             >
-              {expanded ? "Show less" : "Show more"}
+              {expanded ? t("description.showLess") : t("description.showMore")}
             </button>
           </>
         )}

@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 import { useId, useState, type JSX } from "react";
+import { useTranslation } from "react-i18next";
 import { Info } from "lucide-react";
 import * as HoverCard from "@radix-ui/react-hover-card";
 import { MarkdownDescription } from "./markdown-description";
@@ -34,6 +35,7 @@ export function InfoTooltip({
   describedById,
   className,
 }: InfoTooltipProps): JSX.Element | null {
+  const { t } = useTranslation("common");
   const autoId = useId();
   const id = describedById ?? autoId;
   const [open, setOpen] = useState(false);
@@ -45,11 +47,11 @@ export function InfoTooltip({
         <HoverCard.Trigger asChild>
           <button
             type="button"
-            aria-label="Description"
+            aria-label={t("description.label")}
             aria-describedby={id}
             onFocus={() => setOpen(true)}
             onBlur={() => setOpen(false)}
-            className="text-muted-foreground hover:text-foreground focus-visible:ring-primary/40 inline-flex h-4 w-4 items-center justify-center rounded-full focus:outline-none focus-visible:ring-2"
+            className="text-muted-foreground hover:text-foreground focus-visible:ring-primary inline-flex h-4 w-4 items-center justify-center rounded-full focus:outline-none focus-visible:ring-2"
           >
             <Info className="h-3 w-3" aria-hidden="true" />
           </button>

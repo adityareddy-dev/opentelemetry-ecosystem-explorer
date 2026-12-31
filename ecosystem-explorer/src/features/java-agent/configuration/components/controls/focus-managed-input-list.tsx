@@ -111,21 +111,25 @@ export function FocusManagedInputList<T>({
     <>
       <span ref={statusRef} className="sr-only" aria-live="polite" />
       {items.length > 0 && (
-        <ul ref={listRef} className="space-y-2" aria-label={`${label} items`}>
+        <ul
+          ref={listRef}
+          className="space-y-2"
+          aria-label={t("builder.primitiveList.listAriaLabel", { label })}
+        >
           {items.map((item, index) => (
             <li key={index} className="flex gap-2">
               {renderInput({
                 value: item,
                 setValue: (next) => setItemAt(index, next),
-                ariaLabel: `Item ${index + 1}`,
+                ariaLabel: t("builder.primitiveList.itemLabel", { index: index + 1 }),
                 index,
               })}
               {canRemove && (
                 <button
                   type="button"
                   onClick={() => handleRemove(index)}
-                  aria-label={`Remove item ${index + 1}`}
-                  className="border-border/60 bg-background/80 text-muted-foreground shrink-0 rounded-lg border p-2 transition-all hover:border-red-500/40 hover:text-red-400"
+                  aria-label={t("builder.primitiveList.removeTooltip", { index: index + 1 })}
+                  className="border-border/60 bg-background/80 text-muted-foreground shrink-0 rounded-lg border p-2 transition-all hover:border-red-500/40 hover:text-red-700 dark:hover:text-red-400"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>

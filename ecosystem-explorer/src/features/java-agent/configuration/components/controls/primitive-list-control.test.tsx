@@ -15,7 +15,9 @@
  */
 import { describe, it, expect, vi } from "vite-plus/test";
 import { render, screen, fireEvent } from "@testing-library/react";
+import i18n from "i18next";
 import { PrimitiveListControl } from "./primitive-list-control";
+import javaAgentEs from "../../../../../../public/locales/es/java-agent.json";
 import type {
   ConfigNode,
   ListNode,
@@ -100,6 +102,34 @@ describe("PrimitiveListControl — text_input items", () => {
     );
     expect(screen.getByText("Tags")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Add item to Tags/ })).toBeInTheDocument();
+  });
+
+  it("names the list, its fields and its Remove buttons in the selected language", async () => {
+    const list = (
+      <PrimitiveListControl
+        node={makeListNode(textItem)}
+        itemSchema={textItem}
+        path="tags"
+        value={["a"]}
+        onChange={vi.fn()}
+      />
+    );
+    const { unmount } = render(list);
+    expect(screen.getByRole("list", { name: "Tags items" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Item 1" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove item 1" })).toBeInTheDocument();
+    unmount();
+
+    i18n.addResourceBundle("es", "java-agent", javaAgentEs);
+    await i18n.changeLanguage("es");
+    try {
+      render(list);
+      expect(screen.getByRole("list", { name: "Elementos de Tags" })).toBeInTheDocument();
+      expect(screen.getByRole("textbox", { name: "Elemento 1" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Eliminar elemento 1" })).toBeInTheDocument();
+    } finally {
+      await i18n.changeLanguage("en");
+    }
   });
 
   it("renders one text input per item with the correct value", () => {

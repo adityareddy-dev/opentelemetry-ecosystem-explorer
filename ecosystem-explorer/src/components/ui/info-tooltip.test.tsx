@@ -15,7 +15,9 @@
  */
 import { describe, it, expect } from "vite-plus/test";
 import { render, screen, fireEvent } from "@testing-library/react";
+import i18n from "i18next";
 import { InfoTooltip } from "./info-tooltip";
+import commonEs from "../../../public/locales/es/common.json";
 
 describe("InfoTooltip", () => {
   it("renders nothing when text is empty", () => {
@@ -31,6 +33,17 @@ describe("InfoTooltip", () => {
   it("renders a trigger button labelled Description", () => {
     render(<InfoTooltip text="Helpful description." />);
     expect(screen.getByRole("button", { name: "Description" })).toBeInTheDocument();
+  });
+
+  it("translates the trigger button's label", async () => {
+    i18n.addResourceBundle("es", "common", commonEs);
+    await i18n.changeLanguage("es");
+    try {
+      render(<InfoTooltip text="Helpful description." />);
+      expect(screen.getByRole("button", { name: "Descripción" })).toBeInTheDocument();
+    } finally {
+      await i18n.changeLanguage("en");
+    }
   });
 
   it("renders the description text in an accessible element so screen readers reach it via aria-describedby", () => {

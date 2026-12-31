@@ -19,7 +19,7 @@ import { useTranslation } from "react-i18next";
 import { CopyButton } from "@/components/ui/copy-button";
 import { DetailCard } from "@/components/ui/detail-card";
 import { GlowBadge } from "@/components/ui/glow-badge";
-import { StabilityBadge } from "@/components/ui/stability-badge";
+import { StatusPill } from "@/components/ui/status-pill";
 import { YamlCodeBlock } from "../configuration/components/yaml-code-block";
 import { formatDeclarativeYaml, getStabilityLabel } from "../utils/format";
 import { renderWithInlineCode } from "@/lib/render-inline-code";
@@ -46,7 +46,7 @@ export function ConfigurationCard({ config, format, instrumentations }: Configur
   const hasDefault = config.default !== undefined;
   const isEmptyDefault = config.default === "" || config.default === null;
   const defaultValue = isEmptyDefault
-    ? "(empty)"
+    ? t("configCard.emptyDefault")
     : typeof config.default === "boolean"
       ? config.default.toString()
       : String(config.default);
@@ -66,9 +66,9 @@ export function ConfigurationCard({ config, format, instrumentations }: Configur
       </div>
 
       <div className="space-y-3">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
           {showDeclarative ? (
-            <div data-testid="config-name" className="min-w-0 flex-1">
+            <div data-testid="config-name" className="min-w-0 flex-1 sm:basis-48">
               <YamlCodeBlock
                 code={yamlCode}
                 className="bg-background/60 text-foreground rounded-md p-3 font-mono text-xs break-words whitespace-pre-wrap"
@@ -77,7 +77,7 @@ export function ConfigurationCard({ config, format, instrumentations }: Configur
           ) : (
             <code
               data-testid="config-name"
-              className="text-primary min-w-0 flex-1 font-mono text-sm break-all"
+              className="text-primary min-w-0 flex-1 font-mono text-sm break-all sm:basis-48"
             >
               {flatName}
             </code>
@@ -86,13 +86,13 @@ export function ConfigurationCard({ config, format, instrumentations }: Configur
             <GlowBadge variant="info" withGlow>
               {config.type}
             </GlowBadge>
-            {stability === "development" && <StabilityBadge stability="development" />}
+            {stability === "development" && <StatusPill stability="development" />}
             <CopyButton text={copyText} trackingId={`config:${config.name}`} />
           </div>
         </div>
 
         {config.description?.trim() && (
-          <p className="text-muted-foreground text-sm leading-relaxed">
+          <p className="text-muted-foreground text-sm leading-relaxed wrap-break-word">
             {renderWithInlineCode(config.description)}
           </p>
         )}

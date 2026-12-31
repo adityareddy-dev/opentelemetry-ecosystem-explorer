@@ -30,7 +30,6 @@ import { GitCompare, LayoutGrid, Split } from "lucide-react";
 import { useState } from "react";
 
 import { GlowBadge } from "@/components/ui/glow-badge";
-import { StabilityBadge } from "@/components/ui/stability-badge";
 import { TYPE_STRIPE_COLORS } from "@/components/ui/type-stripe-colors";
 import { type Stability, StatusPill } from "@/components/ui/status-pill";
 import { ReleaseCard } from "@/v1/components/ecosystem/release-card";
@@ -757,13 +756,6 @@ export function DevComponentsPage() {
           />
           <CompatibilityCard distributions={["core", "contrib"]} />
         </div>
-      </Section>
-
-      <Section
-        id="stability-badge"
-        title="StabilityBadge (legacy, pending migration to StatusPill)"
-      >
-        <StabilityBadge stability="development" />
       </Section>
     </section>
   );

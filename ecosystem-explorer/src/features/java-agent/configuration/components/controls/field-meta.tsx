@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import type { Constraints } from "@/types/configuration";
 
@@ -42,15 +43,11 @@ function rangeChip(constraints: Constraints): string | null {
   return null;
 }
 
-function itemsChip(constraints: Constraints): string | null {
-  const hasMin = constraints.minItems !== undefined;
-  const hasMax = constraints.maxItems !== undefined;
-  if (hasMin && hasMax) return `${constraints.minItems}–${constraints.maxItems} items`;
-  if (hasMin) {
-    const unit = constraints.minItems === 1 ? "item" : "items";
-    return `≥ ${constraints.minItems} ${unit}`;
-  }
-  if (hasMax) return `≤ ${constraints.maxItems} items`;
+function itemsChip(constraints: Constraints, t: TFunction<"java-agent">): string | null {
+  const { minItems: min, maxItems: max } = constraints;
+  if (min !== undefined && max !== undefined) return t("builder.controls.itemRange", { min, max });
+  if (min !== undefined) return t("builder.controls.minItems", { count: min });
+  if (max !== undefined) return t("builder.controls.maxItems", { count: max });
   return null;
 }
 
@@ -60,7 +57,7 @@ export function FieldMeta({ node }: FieldMetaProps) {
   if (node.constraints) {
     const r = rangeChip(node.constraints);
     if (r) chips.push(r);
-    const i = itemsChip(node.constraints);
+    const i = itemsChip(node.constraints, t);
     if (i) chips.push(i);
   }
   const hasDefault = node.defaultBehavior !== undefined;

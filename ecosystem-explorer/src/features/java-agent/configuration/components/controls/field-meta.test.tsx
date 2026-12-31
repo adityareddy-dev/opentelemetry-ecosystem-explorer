@@ -15,7 +15,9 @@
  */
 import { describe, it, expect } from "vite-plus/test";
 import { render, screen } from "@testing-library/react";
+import i18n from "i18next";
 import { FieldMeta } from "./field-meta";
+import javaAgentEs from "../../../../../../public/locales/es/java-agent.json";
 
 describe("FieldMeta", () => {
   it("returns null when node has no constraints and no defaultBehavior", () => {
@@ -79,6 +81,32 @@ describe("FieldMeta", () => {
   it("renders '≤ 10 items' when only maxItems is set", () => {
     render(<FieldMeta node={{ constraints: { maxItems: 10 } }} />);
     expect(screen.getByText("≤ 10 items")).toBeInTheDocument();
+  });
+
+  it("renders '≤ 1 item' (singular) when maxItems is 1", () => {
+    render(<FieldMeta node={{ constraints: { maxItems: 1 } }} />);
+    expect(screen.getByText("≤ 1 item")).toBeInTheDocument();
+  });
+
+  it("translates the item limits", async () => {
+    i18n.addResourceBundle("es", "java-agent", javaAgentEs);
+    await i18n.changeLanguage("es");
+    try {
+      render(
+        <>
+          <FieldMeta node={{ constraints: { minItems: 1 } }} />
+          <FieldMeta node={{ constraints: { minItems: 2 } }} />
+          <FieldMeta node={{ constraints: { maxItems: 10 } }} />
+          <FieldMeta node={{ constraints: { minItems: 1, maxItems: 10 } }} />
+        </>
+      );
+      expect(screen.getByText("≥ 1 elemento")).toBeInTheDocument();
+      expect(screen.getByText("≥ 2 elementos")).toBeInTheDocument();
+      expect(screen.getByText("≤ 10 elementos")).toBeInTheDocument();
+      expect(screen.getByText("1–10 elementos")).toBeInTheDocument();
+    } finally {
+      await i18n.changeLanguage("en");
+    }
   });
 
   it("renders defaultBehavior with a 'Default:' prefix on its own line", () => {

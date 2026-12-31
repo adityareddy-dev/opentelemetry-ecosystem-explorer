@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { getI18n } from "react-i18next";
 import type {
   ConfigNode,
   GroupNode,
@@ -22,9 +23,13 @@ import type {
 } from "@/types/configuration";
 import type { ConfigValue, ConfigValues, ValidationResult } from "@/types/configuration-builder";
 
+function message(key: string, values?: Record<string, string | number>): string {
+  return getI18n().t(`builder.validation.${key}`, { ns: "java-agent", ...values });
+}
+
 export function validateField(node: ConfigNode, value: ConfigValue | undefined): string | null {
   if (node.required && (value === undefined || value === null || value === "")) {
-    return "Required";
+    return message("required");
   }
 
   if (value === null || value === undefined) {
@@ -35,16 +40,16 @@ export function validateField(node: ConfigNode, value: ConfigValue | undefined):
     const constraints = (node as NumberInputNode).constraints;
     if (constraints && typeof value === "number") {
       if (constraints.minimum !== undefined && value < constraints.minimum) {
-        return `Must be at least ${constraints.minimum}`;
+        return message("minimum", { limit: constraints.minimum });
       }
       if (constraints.maximum !== undefined && value > constraints.maximum) {
-        return `Must be at most ${constraints.maximum}`;
+        return message("maximum", { limit: constraints.maximum });
       }
       if (constraints.exclusiveMinimum !== undefined && value <= constraints.exclusiveMinimum) {
-        return `Must be greater than ${constraints.exclusiveMinimum}`;
+        return message("exclusiveMinimum", { limit: constraints.exclusiveMinimum });
       }
       if (constraints.exclusiveMaximum !== undefined && value >= constraints.exclusiveMaximum) {
-        return `Must be less than ${constraints.exclusiveMaximum}`;
+        return message("exclusiveMaximum", { limit: constraints.exclusiveMaximum });
       }
     }
   }
@@ -54,7 +59,7 @@ export function validateField(node: ConfigNode, value: ConfigValue | undefined):
     if (options && typeof value === "string") {
       const validValues = options.map((o) => o.value);
       if (!validValues.includes(value)) {
-        return `Must be one of: ${validValues.join(", ")}`;
+        return message("oneOf", { values: validValues.join(", ") });
       }
     }
   }
@@ -67,10 +72,10 @@ export function validateField(node: ConfigNode, value: ConfigValue | undefined):
     if (Array.isArray(value)) {
       const constraints = (node as ListNode).constraints;
       if (constraints?.minItems !== undefined && value.length < constraints.minItems) {
-        return `Must have at least ${constraints.minItems} items`;
+        return message("minItems", { count: constraints.minItems });
       }
       if (constraints?.maxItems !== undefined && value.length > constraints.maxItems) {
-        return `Must have at most ${constraints.maxItems} items`;
+        return message("maxItems", { count: constraints.maxItems });
       }
     }
   }

@@ -16,8 +16,10 @@
 import { beforeAll, afterEach, describe, it, expect, vi } from "vite-plus/test";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import i18n from "i18next";
 import type { Configuration } from "@/types/javaagent";
 import { InstrumentationConfigurationTab } from "./instrumentation-configuration-tab";
+import javaAgentEs from "../../../../public/locales/es/java-agent.json";
 
 beforeAll(() => {
   Object.defineProperty(navigator, "clipboard", {
@@ -119,19 +121,30 @@ describe("InstrumentationConfigurationTab", () => {
     expect(nameEl.tagName).toBe("CODE");
   });
 
-  it("renders a `dev` stability badge when declarative_name has /development suffix", () => {
+  it("renders a Development pill when declarative_name has /development suffix", () => {
     render(<InstrumentationConfigurationTab configurations={[stableDevConfig]} />);
-    expect(screen.getByText("dev")).toBeInTheDocument();
+    expect(screen.getByText("Development")).toBeInTheDocument();
   });
 
-  it("does not render a stability badge for stable configs", () => {
+  it("does not render a stability pill for stable configs", () => {
     render(<InstrumentationConfigurationTab configurations={[baseConfig]} />);
-    expect(screen.queryByText("dev")).not.toBeInTheDocument();
+    expect(screen.queryByText("Development")).not.toBeInTheDocument();
   });
 
   it("renders `(empty)` for blank default values", () => {
     render(<InstrumentationConfigurationTab configurations={[emptyDefaultConfig]} />);
     expect(screen.getByText("(empty)")).toBeInTheDocument();
+  });
+
+  it("translates the blank default", async () => {
+    i18n.addResourceBundle("es", "java-agent", javaAgentEs);
+    await i18n.changeLanguage("es");
+    try {
+      render(<InstrumentationConfigurationTab configurations={[emptyDefaultConfig]} />);
+      expect(screen.getByText("(vacío)")).toBeInTheDocument();
+    } finally {
+      await i18n.changeLanguage("en");
+    }
   });
 
   it("renders boolean defaults as their string form", () => {

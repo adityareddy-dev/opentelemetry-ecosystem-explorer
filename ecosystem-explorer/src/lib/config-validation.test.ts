@@ -14,8 +14,17 @@
  * limitations under the License.
  */
 import { describe, it, expect } from "vite-plus/test";
+import i18n from "i18next";
 import { validateField, validateAll } from "./config-validation";
-import type { GroupNode, NumberInputNode, TextInputNode, SelectNode } from "@/types/configuration";
+import javaAgentEs from "../../public/locales/es/java-agent.json";
+import type {
+  Constraints,
+  GroupNode,
+  ListNode,
+  NumberInputNode,
+  TextInputNode,
+  SelectNode,
+} from "@/types/configuration";
 
 const textRequired: TextInputNode = {
   controlType: "text_input",
@@ -76,6 +85,38 @@ describe("validateField", () => {
 
   it("should return null for valid enum value", () => {
     expect(validateField(selectNode, "info")).toBeNull();
+  });
+
+  it("translates every message", async () => {
+    const number = (constraints: Constraints) => ({ ...numberWithConstraints, constraints });
+    const list = (constraints: Constraints): ListNode => ({
+      controlType: "list",
+      key: "readers",
+      label: "Readers",
+      path: "readers",
+      itemSchema: textRequired,
+      constraints,
+    });
+    i18n.addResourceBundle("es", "java-agent", javaAgentEs);
+    await i18n.changeLanguage("es");
+    try {
+      expect(validateField(textRequired, undefined)).toBe("Obligatorio");
+      expect(validateField(number({ minimum: 1 }), 0)).toBe("Debe ser como mínimo 1");
+      expect(validateField(number({ maximum: 1 }), 2)).toBe("Debe ser como máximo 1");
+      expect(validateField(number({ exclusiveMinimum: 0 }), 0)).toBe("Debe ser mayor que 0");
+      expect(validateField(number({ exclusiveMaximum: 1 }), 1)).toBe("Debe ser menor que 1");
+      expect(validateField(selectNode, "invalid")).toBe("Debe ser uno de: info, debug");
+      expect(validateField(list({ minItems: 1 }), [])).toBe("Debe tener al menos 1 elemento");
+      expect(validateField(list({ minItems: 2 }), [])).toBe("Debe tener al menos 2 elementos");
+      expect(validateField(list({ maxItems: 1 }), ["a", "b"])).toBe(
+        "Debe tener como máximo 1 elemento"
+      );
+      expect(validateField(list({ maxItems: 2 }), ["a", "b", "c"])).toBe(
+        "Debe tener como máximo 2 elementos"
+      );
+    } finally {
+      await i18n.changeLanguage("en");
+    }
   });
 });
 

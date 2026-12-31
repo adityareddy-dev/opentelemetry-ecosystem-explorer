@@ -108,8 +108,10 @@ const ANONYMOUS_VARIANT_LABEL_RE = /^Variant \d+$/;
 function displayLabel(variant: ConfigNode): string {
   if (variant.label && !ANONYMOUS_VARIANT_LABEL_RE.test(variant.label)) return variant.label;
   if (variant.controlType === "list") {
-    const inner = getControlTypeDisplay(variant.itemSchema.controlType);
-    return `${inner} list`;
+    return getI18n().t("builder.unionTypes.listOf", {
+      ns: "java-agent",
+      type: getControlTypeDisplay(variant.itemSchema.controlType),
+    });
   }
   return getControlTypeDisplay(variant.controlType);
 }
@@ -119,8 +121,7 @@ function isRenderable(variant: ConfigNode): boolean {
   return true;
 }
 
-const TAB_BASE =
-  "px-3 py-1.5 text-xs font-medium border-b-2 -mb-px transition-colors focus:outline-none focus-visible:text-foreground";
+const TAB_BASE = "px-3 py-1.5 text-xs font-medium border-b-2 -mb-px transition-colors";
 const TAB_ACTIVE = "border-primary text-primary";
 const TAB_INACTIVE = "border-transparent text-muted-foreground hover:text-foreground";
 

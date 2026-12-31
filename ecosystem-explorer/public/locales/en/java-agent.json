@@ -591,7 +591,24 @@
       "itemAdded": "Item added",
       "itemRemoved": "Item removed",
       "entryAdded": "Entry added",
-      "entryRemoved": "Entry removed"
+      "entryRemoved": "Entry removed",
+      "minItems_one": "≥ {{count}} item",
+      "minItems_other": "≥ {{count}} items",
+      "maxItems_one": "≤ {{count}} item",
+      "maxItems_other": "≤ {{count}} items",
+      "itemRange": "{{min}}–{{max}} items"
+    },
+    "validation": {
+      "required": "Required",
+      "minimum": "Must be at least {{limit}}",
+      "maximum": "Must be at most {{limit}}",
+      "exclusiveMinimum": "Must be greater than {{limit}}",
+      "exclusiveMaximum": "Must be less than {{limit}}",
+      "oneOf": "Must be one of: {{values}}",
+      "minItems_one": "Must have at least {{count}} item",
+      "minItems_other": "Must have at least {{count}} items",
+      "maxItems_one": "Must have at most {{count}} item",
+      "maxItems_other": "Must have at most {{count}} items"
     },
     "sections": {
       "generalSettings": "General settings",
@@ -624,7 +641,8 @@
       "group": "Group",
       "union": "Variant",
       "pluginSelect": "Plugin",
-      "circularRef": "Reference"
+      "circularRef": "Reference",
+      "listOf": "{{type}} list"
     },
     "keyValueMap": {
       "add": "Add",
@@ -641,7 +659,10 @@
     "primitiveList": {
       "add": "Add",
       "addTooltip": "Add item to {{label}}",
-      "empty": "No items yet"
+      "empty": "No items yet",
+      "listAriaLabel": "{{label}} items",
+      "itemLabel": "Item {{index}}",
+      "removeTooltip": "Remove item {{index}}"
     },
     "fieldSection": {
       "expandTooltip": "Expand {{label}}",
